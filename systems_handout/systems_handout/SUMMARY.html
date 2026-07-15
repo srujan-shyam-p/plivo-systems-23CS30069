@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Flaky Network: Architecture & Design Summary</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(22, 28, 45, 0.7);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --accent-blue: #3b82f6;
+            --accent-teal: #14b8a6;
+            --accent-purple: #8b5cf6;
+            --success-color: #10b981;
+            --error-color: #ef4444;
+            --warning-color: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 2rem 1.5rem;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 50%);
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3.5rem;
+            position: relative;
+        }
+
+        .badge {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            color: white;
+            padding: 0.35rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 1rem;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #ffffff, #9ca3af);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.025em;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Card Section Styling */
+        .section-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2.25rem;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+
+        .section-card:hover {
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        h2::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 20px;
+            background: var(--accent-teal);
+            border-radius: 2px;
+        }
+
+        h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #ffffff;
+            margin: 1.5rem 0 0.75rem 0;
+        }
+
+        p {
+            color: var(--text-secondary);
+            margin-bottom: 1.25rem;
+            font-size: 1.05rem;
+        }
+
+        strong {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        ul, ol {
+            margin-left: 1.5rem;
+            margin-bottom: 1.25rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+            font-size: 1.025rem;
+        }
+
+        li strong {
+            color: var(--text-primary);
+        }
+
+        /* Architecture Diagram */
+        .diagram-container {
+            background: rgba(10, 14, 23, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: auto;
+        }
+
+        .node-flow {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            width: 100%;
+            justify-content: center;
+            min-width: 750px;
+        }
+
+        .node {
+            background: rgba(22, 28, 45, 0.9);
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-align: center;
+            min-width: 120px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .node.highlight {
+            border-color: var(--accent-teal);
+            background: rgba(20, 184, 166, 0.1);
+            color: #ffffff;
+        }
+
+        .node.harness {
+            border-color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .arrow {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .arrow-line {
+            height: 2px;
+            width: 60px;
+            background: var(--text-secondary);
+            position: relative;
+        }
+
+        .arrow-line::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: -3px;
+            width: 0;
+            height: 0;
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+            border-left: 6px solid var(--text-secondary);
+        }
+
+        .feedback-flow {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            width: 100%;
+            justify-content: center;
+            min-width: 750px;
+            opacity: 0.85;
+        }
+
+        .arrow-line.back {
+            background: var(--accent-purple);
+        }
+
+        .arrow-line.back::after {
+            left: 0;
+            right: auto;
+            border-left: none;
+            border-right: 6px solid var(--accent-purple);
+        }
+
+        .arrow.back {
+            color: var(--accent-purple);
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.95rem;
+        }
+
+        th {
+            background-color: rgba(255, 255, 255, 0.04);
+            color: #ffffff;
+            font-weight: 600;
+            text-align: left;
+            padding: 0.75rem 1rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            color: var(--text-primary);
+            background-color: rgba(255, 255, 255, 0.01);
+        }
+
+        /* Code Block Styling */
+        pre {
+            background-color: rgba(10, 14, 23, 0.9) !important;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.25rem;
+            overflow-x: auto;
+            margin: 1.25rem 0;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+        }
+
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            color: #e5e7eb;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 0.15rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        pre code {
+            background: none;
+            padding: 0;
+            border-radius: 0;
+            color: #38bdf8;
+        }
+
+        /* Alerts */
+        .alert {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-left: 4px solid var(--error-color);
+            padding: 1rem 1.25rem;
+            border-radius: 8px;
+            margin: 1.5rem 0;
+        }
+
+        .alert-title {
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 0.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .alert.warning {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: rgba(245, 158, 11, 0.2);
+            border-left-color: var(--warning-color);
+        }
+
+        .alert.info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: rgba(59, 130, 246, 0.2);
+            border-left-color: var(--accent-blue);
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 4rem;
+            padding-top: 2rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="badge">AI Coding Agent Summary</div>
+            <h1>The Flaky Network</h1>
+            <p>Comprehensive system architecture, design decisions, and static analysis of reliable transmission protocols over a hostile network.</p>
+        </header>
+
+        <section class="section-card">
+            <h2>Overview & Objective</h2>
+            <p>
+                The objective of the assignment is to transmit a real-time stream of 160-byte data frames over a hostile, flaky UDP network (which drops, delays, duplicates, and reorders packets) and deliver them to a player on a steady <strong>20 ms clock</strong>. 
+            </p>
+            <p>
+                To score a valid run, the implementation must satisfy two rigid quality-of-service (QoS) constraints:
+            </p>
+            <ul>
+                <li><strong>Deadline-miss rate:</strong> Must be <strong>&le; 1.0%</strong>. A frame is a miss if it is dropped, corrupted, or arrives after its playout deadline (<code>t0 + DELAY_MS + i * 20ms</code>).</li>
+                <li><strong>Bandwidth overhead:</strong> Must be <strong>&le; 2.0x</strong> the raw stream. This counts all bytes sent in both directions (data and feedback) through the relay, including packets the relay drops.</li>
+            </ul>
+            <p>Among valid runs, the <strong>lowest playout delay (DELAY_MS) wins</strong>.</p>
+        </section>
+
+        <section class="section-card">
+            <h2>Network Architecture</h2>
+            <p>The network topography routes all traffic on <code>127.0.0.1</code> via specific UDP ports, interposing a randomizing relay between the sender and receiver:</p>
+            
+            <div class="diagram-container">
+                <div class="node-flow">
+                    <div class="node harness">Harness Source</div>
+                    <div class="arrow">
+                        <span>47010</span>
+                        <div class="arrow-line"></div>
+                    </div>
+                    <div class="node highlight">YOUR SENDER</div>
+                    <div class="arrow">
+                        <span>47001</span>
+                        <div class="arrow-line"></div>
+                    </div>
+                    <div class="node">Relay Uplink</div>
+                    <div class="arrow">
+                        <span>47002</span>
+                        <div class="arrow-line"></div>
+                    </div>
+                    <div class="node highlight">YOUR RECEIVER</div>
+                    <div class="arrow">
+                        <span>47020</span>
+                        <div class="arrow-line"></div>
+                    </div>
+                    <div class="node harness">Harness Player</div>
+                </div>
+                
+                <div class="feedback-flow">
+                    <div class="node highlight" style="visibility:hidden">YOUR SENDER</div>
+                    <div class="node highlight">YOUR SENDER</div>
+                    <div class="arrow back">
+                        <span>47004</span>
+                        <div class="arrow-line back"></div>
+                    </div>
+                    <div class="node">Relay Downlink</div>
+                    <div class="arrow back">
+                        <span>47003</span>
+                        <div class="arrow-line back"></div>
+                    </div>
+                    <div class="node highlight">YOUR RECEIVER</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <h2>Analysis of Core Strategies</h2>
+            <p>Two distinct architectures exist in the codebase: a <strong>Selective ARQ (C)</strong> baseline and a <strong>Forward Error Correction (Python)</strong> model.</p>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th>Metric / Feature</th>
+                        <th>Selective ARQ (Current C Baseline)</th>
+                        <th>XOR Parity FEC (Python Reference)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Primary Mechanism</strong></td>
+                        <td>Active retransmission based on receiver feedback.</td>
+                        <td>Proactive redundancy using XOR parity frames.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Bandwidth Cost</strong></td>
+                        <td>Highly dynamic (1.0x - 1.2x). Increases with loss.</td>
+                        <td>Fixed at 1.5x (3 packets sent for every 2 data frames).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Recovery Latency</strong></td>
+                        <td><strong>High:</strong> 1 RTT (min 20ms to 80ms) + processing time.</td>
+                        <td><strong>Low:</strong> Recoverable on receipt of next packet (+20ms).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Minimum Playout Delay</strong></td>
+                        <td>Requires <strong>&ge; 100ms - 120ms</strong> to survive loss spikes.</td>
+                        <td>Can comfortably run at <strong>40ms (A) / 60ms (B)</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Vulnerability</strong></td>
+                        <td>Burst losses, premature timeouts, feedback drops.</td>
+                        <td>Consecutive drops within the same FEC block.</td>
+                    </tr>
+                </tbody>
+            </tbody>
+            </table>
+
+            <h3>Why FEC is Superior for the Scored Metric</h3>
+            <p>
+                In a real-time playback system with a low playout delay, <strong>ARQ is severely constrained by the RTT penalty</strong>. If a packet is lost, the receiver must detect the gap, transmit feedback back to the sender, and wait for the retransmission to arrive. When network delays are 10–40ms (Profile A) or 20–80ms (Profile B), this feedback-retransmission loop takes 40–160ms. If the target playout delay is low (e.g., 40ms), retransmissions will almost always arrive past their deadline, rendering ARQ useless.
+            </p>
+            <p>
+                Conversely, the XOR FEC scheme groups packets into pairs <code>(2i, 2i+1)</code> and transmits a parity frame <code>parity = payload(2i) &oplus; payload(2i+1)</code>. If <code>2i</code> is dropped, the receiver can reconstruct it immediately upon receiving <code>2i+1</code> and the parity frame. The recovery delay is bounded by the 20ms frame emission interval, allowing successful delivery at very low playout delays.
+            </p>
+        </section>
+
+        <section class="section-card">
+            <h2>Critical Bug Audit & Fixes</h2>
+            <div class="alert">
+                <div class="alert-title">❌ CRITICAL BUG: Corrupted Payload to Harness Player</div>
+                <p>
+                    In <code>receiver.c</code>, the packet structure sent to the harness player (port 47020) is defined with a length of <code>DATA_PKT_BYTES</code> (165 bytes) instead of the harness format <strong>164 bytes</strong>. The 5th byte (index 4) remains uninitialized, and the payload is copied at index 5:
+                </p>
+                <pre><code>unsigned char player_pkt[DATA_PKT_BYTES]; // 165 bytes
+write_u32(player_pkt, seq);               // indices 0..3
+memcpy(player_pkt + HEADER_BYTES, ...);   // copies to index 5+ (HEADER_BYTES = 5)
+sendto(out_fd, player_pkt, DATA_PKT_BYTES, ...); // sends 165 bytes</code></pre>
+                <p>
+                    This causes <code>endpoints.py</code> to receive 165 bytes and hash 161 bytes (index 4 to 164) instead of the 160-byte payload. The computed hash will never match, causing the scorer to classify <strong>every packet as corrupt (100% misses, INVALID run)</strong>.
+                </p>
+                <p><strong>Fix:</strong> Adjust size to 164 bytes and copy payload at offset 4:</p>
+                <pre><code>unsigned char player_pkt[4 + PAYLOAD_BYTES]; // 164 bytes
+write_u32(player_pkt, seq);
+memcpy(player_pkt + 4, slot->payload, PAYLOAD_BYTES);
+sendto(out_fd, player_pkt, 4 + PAYLOAD_BYTES, ...);</code></pre>
+            </div>
+
+            <div class="alert warning">
+                <div class="alert-title">⚠️ WARNING: Premature ACK Base Initialization</div>
+                <p>
+                    In <code>receiver.c</code>, the loop sets <code>ack_base = 0</code> during the first iteration, prior to receiving any actual packets. As a result, the receiver periodically sends feedback claiming it has contiguously received up to sequence 0. If the very first packet (sequence 0) is dropped by the flaky network, the sender will process this feedback, mark sequence 0 as acknowledged, and never retransmit it, resulting in a deadline miss.
+                </p>
+                <p>
+                    <strong>Fix:</strong> The feedback mechanism should track whether any packet has been received yet. Initialize <code>ack_base</code> as signed <code>-1</code> (to represent no contiguous packets received) or refrain from sending feedback packets until the first frame is processed.
+                </p>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <h2>System-Level & Implementation Details</h2>
+            <ul>
+                <li><strong>Non-Blocking I/O:</strong> Both C and Python files use non-blocking sockets combined with asynchronous multiplexing (<code>select()</code> or <code>select.select()</code>). This prevents the receiver from blocking on packet receipt when it should be sending periodic ACKs or processing deadlines.</li>
+                <li><strong>Endianness Integration:</strong> In network transmission, integers are packed in big-endian (network byte order) using <code>htonl()</code> and <code>ntohl()</code>. The C codebase reconstructs the 64-bit mask inside <code>sender.c</code> by combining two 32-bit big-endian words.</li>
+                <li><strong>Process Environment:</strong> Both sender and receiver extract process orchestration parameters (<code>T0</code>, <code>DURATION_S</code>, and <code>DELAY_MS</code>) directly from the environment variables, aligning with the harness launcher.</li>
+            </ul>
+        </section>
+
+        <footer>
+            <p>Antigravity AI Assistant &bull; Plivo Systems Assignment Report</p>
+        </footer>
+    </div>
+</body>
+</html>
